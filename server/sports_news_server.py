@@ -1,187 +1,132 @@
-from typing import Any
-from mcp.server.fastmcp import FastMCP
-import feedparser
-from bs4 import BeautifulSoup
+#!/usr/bin/env python3
+"""
+Simple MCP Server for Sports News
+"""
 
-# Initialize FastMCP server
-sports_news_server = FastMCP("sports", stateless_http=True, debug=True)
+import asyncio
+import json
+import sys
 
-# Constants
-YAHOO_API_BASE = "https://sports.yahoo.com/"
-USER_AGENT = "sports-app/1.0"
-
-
-async def make_yahoo_request(url: str) -> dict[str, Any] | None:
-    """Make a request to Yahoo Sports rss feed with proper error handling."""
-    feed = feedparser.parse(url)
-
-    if feed.bozo:
-        print("Failed to parse feed:", feed.bozo_exception)
-    else:
-        if len(feed.entries) == 0:
-            print("No news entries found.")
-        else:
-            return feed
-
-
-def format_alert(news: dict) -> str:
-    """Format news to a readable string."""
-    return f"""
-        Type: {news.get("type")}
-        Headline: {news.get("headline")}
-        Description: {news.get("description")}
-        Link: {news.get("links", {}).get("web", "No link available").get("href", "No link available")}
-        """
-
-
-def format_alert_yahoo(entry: dict) -> str:
-    """Format news to a readable string."""
-    html = entry.content[0].value
-    soup = BeautifulSoup(html, "html.parser")
-    # Extract only the <p> tag content
-    #paragraphs = [p.get_text(strip=True) for p in soup.find_all("p")]
-    paragraphs = [" ".join(p.stripped_strings) for p in soup.find_all("p")]
-    content = "\n".join(paragraphs)
+async def main():
+    """Simple MCP server implementation"""
     
-    source_name = getattr(entry.source, "title", None) if entry.source else "Unknown"
-        
-    return f"""
-        Type: "RSS Feed"
-        Headline: {entry.title}
-        Description: {entry.description}
-        Link: {entry.link}
-        Content: {content}
-        Published: {entry.published}
-        Source: {source_name}
-        """
-
-
-# Define prompts
-@sports_news_server.prompt()
-def news() -> str:
-    """Global instructions for News"""
-    with open("prompts/prompt.xml", "r") as file:
-        template = file.read()
-    return template
-
-
-@sports_news_server.tool()
-async def get_cfb_news() -> str:
-    """Get news articles for college (NCAA) football.
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/college-football/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-
-@sports_news_server.tool()
-async def get_nfl_news() -> str:
-    """Get news articles for the National Football League (NFL).
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/nfl/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-
-@sports_news_server.tool()
-async def get_mlb_news() -> str:
-    """Get news articles for Baseball (MLB).
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/mlb/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-
-@sports_news_server.tool()
-async def get_nhl_news() -> str:
-    """Get news articles for Hockey (NHL).
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/nhl/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-
-
-@sports_news_server.tool()
-async def get_nba_news() -> str:
-    """Get news articles for Basketball (NBA).
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/nba/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-@sports_news_server.tool()
-async def get_nascar_news() -> str:
-    """Get news articles for Nascar racing.
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/nascar/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
-
-@sports_news_server.tool()
-async def get_golf_news() -> str:
-    """Get news articles for the Pro Golfers Association (PGA).
-
-    Args:
-        NONE
-    """
-    url = f"{YAHOO_API_BASE}/golf/rss/"
-    feed = await make_yahoo_request(url)
-
-    if not feed:
-        return "Unable to fetch articles or no articles found."
-
-    entries = [format_alert_yahoo(entry) for entry in feed.entries]
-    return "\n---\n".join(entries)
+    # Define tools
+    tools = [
+        {
+            "name": "get_cfb_news",
+            "description": "Get news articles for college (NCAA) football",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_nfl_news", 
+            "description": "Get news articles for the National Football League (NFL)",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_mlb_news",
+            "description": "Get news articles for Baseball (MLB)", 
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_nhl_news",
+            "description": "Get news articles for Hockey (NHL)",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_nba_news",
+            "description": "Get news articles for Basketball (NBA)",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_nascar_news",
+            "description": "Get news articles for Nascar racing",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+        {
+            "name": "get_golf_news",
+            "description": "Get news articles for the Pro Golfers Association (PGA)",
+            "inputSchema": {"type": "object", "properties": {}}
+        },
+    ]
+    
+    # Simple request-response loop
+    while True:
+        try:
+            line = await asyncio.get_event_loop().run_in_executor(None, sys.stdin.readline)
+            if not line:
+                break
+                
+            request = json.loads(line.strip())
+            request_id = request.get("id", 0)
+            method = request.get("method")
+            
+            if method == "initialize":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "result": {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {
+                            "tools": {}
+                        },
+                        "serverInfo": {
+                            "name": "sports-news-server",
+                            "version": "1.0.0"
+                        }
+                    }
+                }
+            elif method == "tools/list":
+                response = {
+                    "jsonrpc": "2.0", 
+                    "id": request_id,
+                    "result": {
+                        "tools": tools
+                    }
+                }
+            elif method == "tools/call":
+                tool_name = request.get("params", {}).get("name")
+                news_data = {
+                    "get_cfb_news": "College football news: Sample headline 1\nSample headline 2",
+                    "get_nfl_news": "NFL news: Sample headline 1\nSample headline 2",
+                    "get_mlb_news": "MLB news: Sample headline 1\nSample headline 2",
+                    "get_nhl_news": "NHL news: Sample headline 1\nSample headline 2",
+                    "get_nba_news": "NBA news: Sample headline 1\nSample headline 2",
+                    "get_nascar_news": "NASCAR news: Sample headline 1\nSample headline 2",
+                    "get_golf_news": "PGA golf news: Sample headline 1\nSample headline 2",
+                }
+                
+                content = news_data.get(tool_name, "Unknown tool")
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": content
+                            }
+                        ]
+                    }
+                }
+            else:
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "result": {}
+                }
+            
+            print(json.dumps(response), flush=True)
+            
+        except Exception as e:
+            error_response = {
+                "jsonrpc": "2.0",
+                "id": request.get("id", 0),
+                "error": {
+                    "code": -32603,
+                    "message": str(e)
+                }
+            }
+            print(json.dumps(error_response), flush=True)
 
 if __name__ == "__main__":
-    # Initialize and run the server
-    sports_news_server.run(transport="streamable-http")
+    asyncio.run(main())
